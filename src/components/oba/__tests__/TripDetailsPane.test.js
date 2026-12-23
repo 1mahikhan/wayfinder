@@ -50,7 +50,6 @@ function mockTripResponse({
 			entry: {
 				tripId,
 				serviceDate,
-				routeId: '1_100479',
 				status: vehicleId ? { vehicleId, activeTripId, closestStop } : null,
 				schedule: {
 					stopTimes: [{ stopId: '1_75403', arrivalTime: 41400 }]
@@ -58,6 +57,7 @@ function mockTripResponse({
 			},
 			references: {
 				routes: [{ id: '1_100479', shortName: 'C Line' }],
+				trips: [{ id: tripId, routeId: '1_100479' }],
 				stops: [{ id: '1_75403', name: responseStopName }]
 			}
 		}
@@ -78,7 +78,6 @@ function mockLongTripResponse(stopCount) {
 			entry: {
 				tripId: '1_trip',
 				serviceDate: 123,
-				routeId: '1_100479',
 				status: {
 					vehicleId: '1_8129001',
 					activeTripId: '1_trip',
@@ -88,6 +87,7 @@ function mockLongTripResponse(stopCount) {
 			},
 			references: {
 				routes: [{ id: '1_100479', shortName: 'C Line' }],
+				trips: [{ id: '1_trip', routeId: '1_100479' }],
 				stops: [{ id: stop.id, name: stop.name }]
 			}
 		}
@@ -158,12 +158,12 @@ describe('TripDetailsPane', () => {
 						entry: {
 							tripId: '1_trip',
 							serviceDate: 123,
-							routeId: '1_100479',
 							status: null,
 							schedule: { stopTimes }
 						},
 						references: {
 							routes: [{ id: '1_100479', shortName: 'C Line' }],
+							trips: [{ id: '1_trip', routeId: '1_100479' }],
 							stops: [{ id: stop.id, name: stop.name }]
 						}
 					}
@@ -567,6 +567,19 @@ describe('TripDetailsPane', () => {
 		expect(screen.getByText('Start Stop')).toBeInTheDocument();
 	});
 
+	test('shows the long name when the route has no short name', async () => {
+		const response = mockTripResponse({ vehicleId: null });
+		response.data.references.routes = [
+			{ id: '1_100479', shortName: '', longName: 'Seattle - Bainbridge Island' }
+		];
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
+
+		render(TripDetailsPane, { props: { stop, tripId: '1_trip', serviceDate: 123 } });
+
+		const heading = await screen.findByRole('heading', { level: 2 });
+		expect(heading).toHaveTextContent(/^Seattle - Bainbridge Island$/);
+	});
+
 	test('shows live status only when active trip and selected vehicle match', async () => {
 		vi.stubGlobal(
 			'fetch',
@@ -704,12 +717,12 @@ function mockProgressTripResponse(
 			entry: {
 				tripId: '1_live_trip',
 				serviceDate: 1738800000000,
-				routeId: '1_100479',
 				status: { vehicleId, activeTripId, closestStop },
 				schedule: { stopTimes, ...(previousTripId ? { previousTripId } : {}) }
 			},
 			references: {
 				routes: [{ id: '1_100479', shortName: 'C Line' }],
+				trips: [{ id: '1_live_trip', routeId: '1_100479' }],
 				stops: [
 					{ id: '1_start', name: 'Start Stop' },
 					{ id: '1_middle', name: 'Middle Stop' },

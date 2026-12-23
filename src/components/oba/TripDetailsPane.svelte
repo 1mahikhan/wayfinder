@@ -13,6 +13,7 @@
 		resolveRiderStopIndex,
 		buildStopSegments
 	} from '$lib/tripDetailsUtils';
+	import { getRouteTitle } from '$lib/routeUtils';
 
 	/**
 	 * @typedef {Object} Props
@@ -128,7 +129,8 @@
 
 				error = null;
 				tripDetails = entry;
-				routeInfo = data?.references?.routes?.find((route) => route.id === entry.routeId) ?? null;
+				const trip = data?.references?.trips?.find((item) => item.id === entry.tripId);
+				routeInfo = data?.references?.routes?.find((route) => route.id === trip?.routeId) ?? null;
 				stopInfo = (data?.references?.stops ?? []).reduce((acc, item) => {
 					acc[item.id] = item;
 					return acc;
@@ -178,8 +180,7 @@
 			<h2 class="text-sm font-semibold">{$_('trip_details.previous_trip')}</h2>
 		{:else if routeInfo}
 			<h2 class="text-sm font-semibold">
-				{$_('trip_details.route')}
-				{routeInfo.shortName}
+				{getRouteTitle(routeInfo, $_('trip_details.route'))}
 			</h2>
 		{/if}
 		{#if tripDetails.schedule?.stopTimes.length > 0}
