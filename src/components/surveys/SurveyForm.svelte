@@ -75,12 +75,28 @@
 			userAnswers[index] = answer;
 		}
 
-		surveyResponse.responses[index] = {
+		surveyResponse.responses[index] = toAnswerResponse(question, userAnswers[index] || null);
+	}
+
+	function toAnswerResponse(
+		question: SurveyQuestionData,
+		answer: SurveyAnswer | null
+	): SurveyAnswerResponse {
+		return {
 			question_id: question.id,
 			question_label: question.content.label_text,
 			question_type: question.content.type,
-			answer: userAnswers[index] || null
+			answer
 		};
+	}
+
+	/** Labels and external survey links have no input, so they can't require an answer. */
+	function requiresAnswer(question: SurveyQuestionData | null) {
+		return (
+			Boolean(question?.required) &&
+			question?.content.type !== 'label' &&
+			question?.content.type !== 'external_survey'
+		);
 	}
 
 	function validateAnswers() {
@@ -88,14 +104,17 @@
 		errors = new Array(currentSurvey?.questions.length ?? 0).fill(false);
 
 		if (!heroQuestionAnswered && !skipHeroQuestion) {
-			if (heroQuestion?.required && (!userAnswers[0] || userAnswers[0].length === 0)) {
+			if (requiresAnswer(heroQuestion) && (!userAnswers[0] || userAnswers[0].length === 0)) {
 				errors[0] = true;
 				valid = false;
 			}
 		} else {
 			remainingQuestions.forEach((question, index) => {
 				const answer = userAnswers[index + 1];
-				if (question.required && (!answer || (Array.isArray(answer) && answer.length === 0))) {
+				if (
+					requiresAnswer(question) &&
+					(!answer || (Array.isArray(answer) && answer.length === 0))
+				) {
 					errors[index + 1] = true;
 					valid = false;
 				}
@@ -110,6 +129,10 @@
 
 		submitting = true;
 		submitFailed = false;
+		if (heroQuestion) {
+			// A question left without an answer still has to be named in the response.
+			surveyResponse.responses[0] ??= toAnswerResponse(heroQuestion, null);
+		}
 		try {
 			surveyPublicIdentifier = await submitHeroQuestionUtil(surveyResponse);
 			heroQuestionAnswered = true;

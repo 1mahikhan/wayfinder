@@ -138,6 +138,59 @@ describe('SurveyModal', () => {
 		expect(screen.getByRole('button', { name: 'survey.submit' })).toBeEnabled();
 	});
 
+	describe.each(['label', 'external_survey'])('a required %s question', (type) => {
+		const unanswerable: SurveyQuestion = {
+			content: { label_text: 'Thanks for riding', type, url: 'https://example.com/survey' },
+			id: 99,
+			required: true
+		};
+
+		test('does not block submitting the remaining questions', async () => {
+			const survey = useSurvey(2);
+			surveyStore.set({ ...survey, questions: [...survey.questions, unanswerable] });
+			vi.mocked(updateSurveyResponse).mockResolvedValue(true);
+			render(SurveyModal, {
+				props: { open: true, skipHeroQuestion: true, surveyPublicId: 'response-1' }
+			});
+
+			await user.click(screen.getByLabelText('Great'));
+			await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+			expect(await screen.findByText('survey.thank_you')).toBeInTheDocument();
+		});
+
+		test('can be submitted as the first question', async () => {
+			const survey = useSurvey(1);
+			surveyStore.set({ ...survey, questions: [unanswerable] });
+			vi.mocked(submitHeroQuestion).mockResolvedValue('response-1');
+			render(SurveyModal, { props: { open: true } });
+
+			await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+			expect(await screen.findByText('survey.thank_you')).toBeInTheDocument();
+			expect(vi.mocked(submitHeroQuestion).mock.calls[0][0].responses).toEqual([
+				{
+					question_id: 99,
+					question_label: 'Thanks for riding',
+					question_type: type,
+					answer: null
+				}
+			]);
+		});
+	});
+
+	test('still requires an answer to a required question', async () => {
+		useSurvey(2);
+		render(SurveyModal, {
+			props: { open: true, skipHeroQuestion: true, surveyPublicId: 'response-1' }
+		});
+
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(await screen.findByText('survey.required_answer')).toBeInTheDocument();
+		expect(updateSurveyResponse).not.toHaveBeenCalled();
+	});
+
 	test('closes on its own 3 seconds after the confirmation', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
