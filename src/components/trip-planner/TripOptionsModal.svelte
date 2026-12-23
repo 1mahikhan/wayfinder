@@ -14,6 +14,7 @@
 		UNIT_METRIC,
 		UNIT_IMPERIAL
 	} from '$stores/tripOptionsStore';
+	import { resolveDistanceUnit } from '$lib/distanceUtils';
 	import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
 	import { env } from '$env/dynamic/public';
 
@@ -50,20 +51,18 @@
 		});
 	});
 
-	// Get the effective unit for display (resolves null to actual unit)
-	let displayUnit = $derived(distanceUnit ?? $effectiveDistanceUnit);
+	// Resolve the draft unit, not the saved one, so picking Auto shows the detected
+	// unit right away.
+	let displayUnit = $derived(resolveDistanceUnit(distanceUnit));
 
 	// Walk distance options based on current unit
 	let walkDistanceOptions = $derived(getWalkDistanceOptions(displayUnit, $t, $locale));
 
 	// When unit changes, snap the walk distance to the closest option in the new system
 	function handleUnitChange(newUnit) {
-		const previousUnit = distanceUnit;
+		const resolvedPreviousUnit = resolveDistanceUnit(distanceUnit);
+		const resolvedNewUnit = resolveDistanceUnit(newUnit);
 		distanceUnit = newUnit;
-
-		// Resolve the actual unit to use (in case newUnit is null/auto)
-		const resolvedNewUnit = newUnit ?? $effectiveDistanceUnit;
-		const resolvedPreviousUnit = previousUnit ?? $effectiveDistanceUnit;
 
 		// Only snap if the resolved unit actually changes
 		if (resolvedNewUnit !== resolvedPreviousUnit) {
@@ -114,7 +113,7 @@
 		distanceUnit = DEFAULT_TRIP_OPTIONS.distanceUnit;
 		maxWalkDistance = resolveWalkDistanceForUnit(
 			DEFAULT_TRIP_OPTIONS.maxWalkDistance,
-			distanceUnit ?? $effectiveDistanceUnit
+			resolveDistanceUnit(distanceUnit)
 		);
 	}
 </script>

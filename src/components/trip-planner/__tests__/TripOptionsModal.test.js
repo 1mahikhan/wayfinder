@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-syntax */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import TripOptionsModal from '../TripOptionsModal.svelte';
@@ -229,6 +229,53 @@ describe('TripOptionsModal reset', () => {
 		expect(value.optimize).toBe('fastest');
 		expect(localStorage.setItem).not.toHaveBeenCalled();
 		expect(localStorage.removeItem).not.toHaveBeenCalled();
+	});
+});
+
+describe('TripOptionsModal auto unit', () => {
+	let user;
+
+	beforeEach(() => {
+		user = userEvent.setup();
+		vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, distanceUnit: 'metric', maxWalkDistance: 3000 });
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
+	});
+
+	function getWalkLabels() {
+		return screen.getAllByRole('option').map((option) => option.textContent);
+	}
+
+	it('switches the walk distances to the detected unit when Auto replaces a saved unit', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+		expect(getWalkLabels()).toContain('3 km');
+
+		await user.click(getOptionButton('Auto'));
+
+		expect(getWalkLabels()).toEqual(['¼ milla', '½ milla', '1 milla', '2 millas', '3 millas']);
+		expect(screen.getByLabelText('Maximum walking distance')).toHaveValue('3219');
+	});
+
+	it('saves a walk distance that matches the detected unit', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+
+		await user.click(getOptionButton('Auto'));
+		await user.click(screen.getByText('Done'));
+
+		expect(getStoreValue()).toMatchObject({ distanceUnit: null, maxWalkDistance: 3219 });
+	});
+
+	it('shows the detected unit after Reset replaces a saved unit', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+
+		await user.click(screen.getByText('Reset to defaults'));
+
+		expect(getWalkLabels()).toContain('1 milla');
+		expect(screen.getByLabelText('Maximum walking distance')).toHaveValue('1609');
 	});
 });
 
