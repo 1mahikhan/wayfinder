@@ -12,8 +12,11 @@ let geocoderApiKey = env.PRIVATE_OBA_GEOCODER_API_KEY;
 async function locationSearch(query, bounds) {
 	if (geocoderProvider === 'google') {
 		return googleGeocode({ apiKey: geocoderApiKey, query, bounds });
-	} else {
+	}
+	if (geocoderProvider === 'bing') {
 		return bingGeocode({ apiKey: geocoderApiKey, query, bounds });
+	} else {
+		throw new Error('Invalid geocoding provider');
 	}
 }
 
